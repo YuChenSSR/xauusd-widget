@@ -1,0 +1,49 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - "xauusd_widget.py"
+      - ".github/workflows/build-windows.yml"
+  workflow_dispatch:        # 允许在 GitHub 网页上手动点 "Run workflow"
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller
+
+      - name: Build XAUUSD.exe
+        working-directory: windows
+        run: |
+          python -m PyInstaller --noconfirm --onefile --noconsole `
+            --name XAUUSD --icon AppIcon.ico xauusd_widget.py
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XAUUSD-windows
+          path: windows/dist/XAUUSD.exe
+          if-no-files-found: error
+
+      # 当推送形如 v1.0 的 tag 时，自动创建一个 Release 并附上 exe
+      - name: Create Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: windows/dist/XAUUSD.exe
+          generate_release_notes: true
